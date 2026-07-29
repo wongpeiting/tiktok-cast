@@ -34,7 +34,7 @@
 	const clean = (s) => (s || '').replaceAll('_', ' ');
 
 	const PADX = 8,
-		PADY = 14; // % margins inside the stage
+		PADY = 17; // % margins inside the stage (bottom gap keeps words off the x-axis line)
 
 	const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 	const lerp = (a, b, t) => a + (b - a) * t;
@@ -118,10 +118,14 @@
 	let els = [];
 	let stageEl;
 	let sf = $state(1); // font-size scale (shrinks the field on narrow screens)
-	let mx = $state(PADX); // horizontal margin (also narrower on phones)
+	let mx = $state(PADX); // RIGHT margin (stays tight, incl. on phones)
+	// LEFT margin: on phones we widen it to open a gutter for the y-axis (the word field
+	// fills the width otherwise, leaving no room for the vertical line + labels). Desktop
+	// keeps it equal to the right margin, so nothing changes there.
+	let mxL = $state(PADX);
 	// the axis frame starts a little further left than the plot margin, so the y-axis line
 	// and the "2023" tick aren't stacked on top of each other — there's breathing room first.
-	const frameLeft = $derived(Math.max(3, mx - 4));
+	const frameLeft = $derived(Math.max(3, mxL - 4));
 
 	// Both axes now carry data (x = time-rank, y = meanness), so we can't declump
 	// freely. Keep y locked to the true meanness (+ a hair of jitter to break exact
@@ -135,6 +139,7 @@
 		if (!W || !H) return;
 		sf = clamp(W / 1040, 0.5, 1);
 		mx = W < 560 ? 5 : PADX;
+		mxL = W < 560 ? 13 : PADX; // phones: a wider left gutter for the y-axis
 		await tick();
 		const N = nodes.map((n, i) => {
 			const b = els[i]?.getBoundingClientRect();
@@ -142,7 +147,7 @@
 				...n,
 				wp: b ? (b.width / W) * 100 : 6,
 				hp: b ? (b.height / H) * 100 : 4,
-				x: mx + n.xr * (100 - 2 * mx),
+				x: mxL + n.xr * (100 - mxL - mx),
 				y: yFor(n.yr) + (rnd(n.word, 'y') - 0.5) * 2.4
 			};
 		});
@@ -170,7 +175,7 @@
 					}
 				}
 			for (const n of N) {
-				n.x = clamp(n.x, mx, 100 - mx);
+				n.x = clamp(n.x, mxL, 100 - mx);
 				n.y = clamp(n.y, PADY, 100 - PADY);
 			}
 		}
@@ -181,8 +186,8 @@
 	const wIdx = $derived(clamp(Math.round(progress * (nW - 1)), 0, nW - 1));
 	const curMonthKey = $derived(words[wIdx].median.slice(0, 7));
 	const mIdx = $derived(Math.max(0, months.findIndex((m) => m.month === curMonthKey)));
-	const nowX = $derived(mx + progress * (100 - 2 * mx));
-	const lossX = $derived(mx + lossXr * (100 - 2 * mx));
+	const nowX = $derived(mxL + progress * (100 - mxL - mx));
+	const lossX = $derived(mxL + lossXr * (100 - mxL - mx));
 	const lossOpacity = $derived(smooth(lossXr - 0.1, lossXr, progress) * (1 - smooth(0.9, 1, progress)) * 0.9);
 	const pct = (v) => Math.round(v * 100);
 
@@ -272,7 +277,7 @@
 		     ticks: year anchors on x, meaner/milder poles on y. They live in the field's
 		     inset gutters (8% sides, 14% top/bottom) so they never sit on top of the words. -->
 		<!-- year labels stay aligned to the word columns (inset to the plot margin) -->
-		<div class="axis-x" style:left="{mx}%" style:right="{mx}%">
+		<div class="axis-x" style:left="{mxL}%" style:right="{mx}%">
 			{#each yearTicks as t (t.year)}
 				<span class="xtick" style:left="{t.xr * 100}%">{t.year}</span>
 			{/each}
@@ -281,7 +286,7 @@
 		     further left than the data so there's space before the first year/word -->
 		<div class="axis-frame" style:left="{frameLeft}%" style:right="{mx}%">
 			<span class="ytick ymean">used in meaner dunks</span>
-			<span class="ytick ymild">used in milder dunks</span>
+			<span class="ytick ymild">milder dunks</span>
 		</div>
 	{/if}
 
