@@ -72,6 +72,22 @@
 	};
 	const lossXr = data.span.lossXr ?? 0.35;
 
+	// Year anchors for the explore-act x-axis. x is chronological RANK (words spread
+	// evenly by median-date order), NOT linear time — so a year's tick sits at the rank
+	// fraction of words whose median date falls before that Jan 1. Spacing is uneven on
+	// purpose: it mirrors how much the vocabulary churned each year (2025 is densest).
+	const yearTicks = (() => {
+		if (!nW) return [];
+		const y0 = +words[0].median.slice(0, 4);
+		const y1 = +words[nW - 1].median.slice(0, 4);
+		const out = [];
+		for (let y = y0; y <= y1; y++) {
+			const k = words.filter((w) => w.median < `${y}-01-01`).length;
+			out.push({ year: y, xr: nW > 1 ? k / (nW - 1) : 0 });
+		}
+		return out;
+	})();
+
 	// 3-month trailing average so a tiny-n month doesn't spike the account-level gauges.
 	const roll = (arr, k = 3) =>
 		arr.map((_, i) => {
@@ -103,6 +119,9 @@
 	let stageEl;
 	let sf = $state(1); // font-size scale (shrinks the field on narrow screens)
 	let mx = $state(PADX); // horizontal margin (also narrower on phones)
+	// the axis frame starts a little further left than the plot margin, so the y-axis line
+	// and the "2023" tick aren't stacked on top of each other — there's breathing room first.
+	const frameLeft = $derived(Math.max(3, mx - 4));
 
 	// Both axes now carry data (x = time-rank, y = meanness), so we can't declump
 	// freely. Keep y locked to the true meanness (+ a hair of jitter to break exact
@@ -244,6 +263,25 @@
 			{#if wu && wu.n > 6}
 				<div class="cl-more">…and {wu.n - 6} more</div>
 			{/if}
+		</div>
+	{/if}
+
+	{#if exploring}
+		<!-- axes appear ONLY in the explore act. Both are ordinal (x = time-rank, y =
+		     meanness of the dunks a word appears in), so they carry direction, not measured
+		     ticks: year anchors on x, meaner/milder poles on y. They live in the field's
+		     inset gutters (8% sides, 14% top/bottom) so they never sit on top of the words. -->
+		<!-- year labels stay aligned to the word columns (inset to the plot margin) -->
+		<div class="axis-x" style:left="{mx}%" style:right="{mx}%">
+			{#each yearTicks as t (t.year)}
+				<span class="xtick" style:left="{t.xr * 100}%">{t.year}</span>
+			{/each}
+		</div>
+		<!-- L-frame: the vertical (meanness) + baseline (time) hairlines, drawn from a little
+		     further left than the data so there's space before the first year/word -->
+		<div class="axis-frame" style:left="{frameLeft}%" style:right="{mx}%">
+			<span class="ytick ymean">used in meaner dunks</span>
+			<span class="ytick ymild">used in milder dunks</span>
 		</div>
 	{/if}
 
@@ -588,6 +626,65 @@
 	@media (prefers-reduced-motion: reduce) {
 		.w {
 			transition: none !important;
+		}
+	}
+
+	/* --- explore-act axes: quiet chrome in the field's gutters ---------------- */
+	.axis-x {
+		position: absolute;
+		top: 88%; /* labels hang just under the frame's baseline (drawn by .axis-frame) */
+		z-index: 3;
+		pointer-events: none;
+	}
+	.xtick {
+		position: absolute;
+		top: 7px;
+		transform: translateX(-50%);
+		font-family: var(--sans);
+		font-size: 0.72rem;
+		letter-spacing: 0.02em;
+		color: rgba(255, 255, 255, 0.5);
+		white-space: nowrap;
+	}
+	/* first/last ticks hug the plot edges — anchor them so they don't clip off-stage */
+	.xtick:first-child {
+		transform: none;
+	}
+	/* the axis frame draws BOTH hairlines as one L: border-left = the vertical (meanness)
+	   axis, border-bottom = the time baseline. Direction reads from position — meaner up
+	   top, milder down low — so no arrows are needed. */
+	.axis-frame {
+		position: absolute;
+		top: 20%; /* starts below the "Hover any word" hint box in the top-left */
+		bottom: 12%; /* baseline lands at 88%, where the year labels hang beneath */
+		z-index: 3;
+		border-left: 1px solid rgba(255, 255, 255, 0.16);
+		border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+		pointer-events: none;
+	}
+	.ytick {
+		position: absolute;
+		writing-mode: vertical-rl;
+		transform: translateX(calc(-100% - 6px)); /* sit just left of the axis line */
+		font-family: var(--sans);
+		font-size: 0.72rem;
+		letter-spacing: 0.02em;
+		color: rgba(255, 255, 255, 0.5);
+		white-space: nowrap;
+	}
+	.ymean {
+		top: 0;
+	}
+	.ymild {
+		bottom: 0;
+	}
+	@media (max-width: 640px) {
+		.xtick {
+			font-size: 0.62rem;
+			top: 5px;
+		}
+		.ytick {
+			font-size: 0.62rem;
 		}
 	}
 </style>
