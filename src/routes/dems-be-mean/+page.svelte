@@ -731,7 +731,7 @@
 			{#if answered}
 				<button class="ask-skip" onclick={generateInsult}>↻ Pick another</button>
 			{:else}
-				<button class="ask-skip" onclick={generateInsult}>Or try the insult randomizer.</button>
+				<button class="ask-skip" onclick={generateInsult}>Or hit me with a random one.</button>
 			{/if}
 			{#if answered}
 				<div class="ask-a">
