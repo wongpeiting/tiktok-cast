@@ -236,7 +236,7 @@
 				{@const emax = emos.length ? emos[0][1] : 1}
 				<div class="tip" bind:clientWidth={tipW} bind:clientHeight={tipH} style={tipStyle}>
 					<div class="tip-name">{p.name}</div>
-					<div class="tip-meta">{p.party}{p.party !== 'Democrat' ? ' · opposition' : ' · own side'}</div>
+					<div class="tip-meta">{p.party}{p.party === account ? ' · own side' : ' · opposition'}</div>
 					{#if isRecent}
 						<div class="tip-big">
 							appears in <b>{winCount(p)}</b> videos<span class="sub"> · {winLabel}</span>
